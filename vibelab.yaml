@@ -1,0 +1,36 @@
+app:
+  id: "7723318519030644799"
+  name: Pomelo
+  slogan: "让日落山景陪你专注 25 分钟，再用片刻休息换个节奏。"
+  description: |-
+    Pomelo 是一款放在眼前的空间番茄钟。选一件想专心做的事，点一下「开始专注」，就能在日落山景前开启 25 分钟倒计时。圆环显示剩余时间，表盘下方的圆点记录本组专注进度。休息时，面板切换成蓝绿色，抬眼就能分清当前状态。
+
+    - 阅读、练琴或画画时，如果临时被打断，可以暂停，回来后从原处继续。点击「重置」可重新开始本轮。
+    - 完成一轮专注后，点击「开始休息」进入 5 分钟短休息。每满四轮，下一次休息延长到 15 分钟。
+    - 想自己安排节奏时，可直接选择「专注」「短休息」或「长休息」。切换模式会清空当前倒计时，已完成的轮数不变。
+
+    计时在本地运行，无需注册账号。轮数只在本次使用期间保留，关闭应用后不保存。
+  tags: [ vibelab_server_vibe_app_tag_utility ]
+  category: application
+  icon: assets/icon.jpg
+  landscape: assets/landscape.jpg
+  detail_images:
+    - assets/detail-1.jpg
+    - assets/detail-2.jpg
+    - assets/detail-3.jpg
+    - assets/detail-4.jpg
+    - assets/detail-5.jpg
+  videos:
+    - file: assets/demo.mp4
+      cover: assets/cover.jpg
+version:
+  name: "1.0"
+  notes: "首次发布，提供 25 分钟专注、5 分钟短休息和 15 分钟长休息。支持暂停、继续、重置和手动切换模式。新增本次专注轮数与四轮进度提示，完成四轮后可选择长休息。专注和休息分别使用日落暖色与蓝绿色面板。"
+build:
+  repo_url: https://github.com/AZlucien/pomelo-pico
+  repo_visibility: public
+  tech_stack: android_spatial
+  ai_tool: Codex
+  ai_model: GPT-6
+  features: [ none ]
+  teammates: []
