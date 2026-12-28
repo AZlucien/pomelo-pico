@@ -2,8 +2,8 @@ package studio.pomelo.timer
 
 import org.junit.Assert.*
 import org.junit.Test
-import studio.pomelo.timer.content.Mode
-import studio.pomelo.timer.content.Timer
+import studio.pomelo.timer.domain.model.Mode
+import studio.pomelo.timer.domain.model.Timer
 
 class TimerTest {
     @Test fun pauseAndResume() {

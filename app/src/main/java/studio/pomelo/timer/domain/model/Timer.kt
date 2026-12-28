@@ -1,4 +1,4 @@
-package studio.pomelo.timer.content
+package studio.pomelo.timer.domain.model
 
 enum class Mode(val label: String, val minutes: Int) {
     FOCUS("专注", 25), SHORT("短休息", 5), LONG("长休息", 15);

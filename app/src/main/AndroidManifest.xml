@@ -15,6 +15,7 @@
         <activity
             android:exported="true"
             android:name=".platform.LaunchActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:theme="@style/Theme.PomeloTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
@@ -38,7 +39,7 @@
              -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.defaultsize"
-                android:value="1080x640" />
+                android:value="528x596" />
             <!-- Unit of default size for the WindowContainer
                  "dp" — uses density-independent pixels (default)
                  "meters" — uses meters as the unit
@@ -53,7 +54,7 @@
              -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.resizetype"
-                android:value="1" />
+                android:value="2" />
             <!-- Resize restriction of the WindowContainer
                 "0": ContainerResizeRestriction.NonUniformResizable, the WindowContainer can be resized freely along any axis (default)
                 "1": ContainerResizeRestriction.UniformResizable, the WindowContainer can only be resized uniformly, maintaining its aspect ratio
@@ -75,14 +76,14 @@
              -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.captionbar"
-                android:value="0" />
+                android:value="1" />
             <!-- Material background of the WindowContainer
                 "0": false, no material background
                 "1": true, uses Material.Regular as the background (default)
              -->
             <meta-data
                 android:name="pico.spatial.windowcontainer.materialbackground"
-                android:value="1" />
+                android:value="0" />
         </activity>
         <meta-data
             android:name="icon.3d.list"
