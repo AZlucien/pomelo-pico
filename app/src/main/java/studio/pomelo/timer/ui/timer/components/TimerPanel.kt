@@ -1,188 +1,131 @@
 package studio.pomelo.timer.ui.timer.components
 
-import studio.pomelo.timer.domain.model.Mode
-import studio.pomelo.timer.domain.model.Timer
-import studio.pomelo.timer.ui.timer.TimerEvent
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
-import com.pico.spatial.ui.foundation.hover.tween
-import java.util.Locale
+import studio.pomelo.timer.R
+import studio.pomelo.timer.domain.model.*
+import studio.pomelo.timer.ui.timer.Session
+import studio.pomelo.timer.ui.timer.TimerEvent
 
-private data class Tint(val light: Color, val deep: Color) {
-    val ring = Brush.linearGradient(listOf(light, deep))
-    val button = Brush.linearGradient(listOf(light, lerp(light, deep, .44f)))
+private enum class Page { TIMER, OPTIONS, HISTORY, CONFIRM }
+
+internal fun Modifier.control(name: String, action: () -> Unit) =
+    spatialHoverEffect().clickable(role = Role.Button, onClick = action)
+        .semantics { contentDescription = name }
+
+internal fun Modifier.surface(radius: Int): Modifier {
+    val shape = RoundedCornerShape(radius.dp)
+    return clip(shape).background(glass).border(1.dp, rim, shape)
 }
 
-private val Citrus = Tint(Color(0xFFFFA26A), Color(0xFFFF6460)) // design-style: fixed-figma-color Preview focus ring
-private val Mint = Tint(Color(0xFF70ECD2), Color(0xFF46BADD)) // design-style: fixed-figma-color Preview short break ring
-private val Iris = Tint(Color(0xFFADD4FF), Color(0xFF9683FF)) // design-style: fixed-figma-color Preview long break ring
-private val Ink = Color(0xFF1D181A) // design-style: fixed-figma-color Preview primary action ink
-private val Glass = Brush.linearGradient(listOf(Color(0xEB3B3941), Color(0xDD16161A))) // design-style: fixed-figma-color Preview graphite surface
-private val Edge = Brush.linearGradient(listOf(
-    Color.White.copy(alpha = .4f), Color.White.copy(alpha = .05f), Color.White.copy(alpha = .2f)
-))
-private val Panel = RoundedCornerShape(54.dp)
+@Composable
+internal fun Label(text: String, size: Int = 21, color: Color = Color.White, bold: Boolean = false) {
+    Text(text, color = color, fontSize = size.sp,
+        fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
+}
 
 @Composable
-fun TimerPanel(modifier: Modifier, clock: Timer, compact: Boolean, send: (TimerEvent) -> Unit) {
-    val tint = when (clock.mode) {
-        Mode.FOCUS -> Citrus
-        Mode.SHORT -> Mint
-        Mode.LONG -> Iris
+internal fun Pill(label: String, width: Int, fill: Color? = null, click: () -> Unit) {
+    Box(Modifier.size(width.dp, 60.dp).clip(CircleShape).background(fill ?: Color.White.copy(.11f))
+        .control(label, click), contentAlignment = Alignment.Center) {
+        Label(label, 21, if (fill == null) Color.White else ink, true)
     }
-    // Keep the transparent margins outside the dial's hover and click target.
+}
+
+@Composable
+fun TimerPanel(modifier: Modifier, state: Session, entries: List<Entry>, send: (TimerEvent) -> Unit,
+               choose: (Face) -> Unit, sound: () -> Unit, preview: () -> Unit) {
+    val clock = state.ui.clock
+    val face = state.face
+    var page by remember { mutableStateOf(Page.TIMER) }
+    var afterConfirm by remember { mutableStateOf<TimerEvent>(TimerEvent.Reset) }
+    fun request(event: TimerEvent) {
+        if (clock.running || clock.left in 1 until clock.mode.duration) {
+            afterConfirm = event
+            page = Page.CONFIRM
+        } else {
+            send(event)
+            page = Page.TIMER
+        }
+    }
     Box(modifier, contentAlignment = Alignment.Center) {
-        if (compact) {
-            Box(Modifier.size(152.dp).clip(CircleShape).background(Glass).border(1.dp, Edge, CircleShape)
-                .spatialHoverEffect { context ->
-                    animation(tween(durationMillis = 160)) {
-                        scale(if (context.isActive) 1.04f else 1f)
+        if (state.ui.compact) {
+            Box(Modifier.clip(RoundedCornerShape(18.dp))
+                .control("展开番茄钟") { send(TimerEvent.SetCompact(false)) }
+                .clearAndSetSemantics { contentDescription = "展开番茄钟"; stateDescription = clock.status + " " + clock.readout }) {
+                FaceView(face,clock,true)
+            }
+        } else when (page) {
+            Page.TIMER -> Column(Modifier.fillMaxSize(),horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(19.dp,Alignment.CenterVertically)) {
+                Row(Modifier.surface(34).padding(5.dp)) {
+                    Mode.entries.forEach { mode ->
+                        val current = mode == clock.mode
+                        Box(Modifier.size(116.dp,52.dp).clip(CircleShape)
+                            .background(Color.White.copy(if (current) .2f else 0f))
+                            .semantics { selected = current }
+                            .control(mode.label) { if (!current) request(TimerEvent.Select(mode)) },
+                            contentAlignment = Alignment.Center) {
+                            Label(mode.label,21, if (current) face.tint else Color.White,current)
+                        }
                     }
                 }
-                .clickable(role = Role.Button) { send(TimerEvent.SetCompact(false)) }
-                .clearAndSetSemantics {
-                    contentDescription = "展开番茄钟"
-                    stateDescription = "${clock.status} ${clock.displayTime}"
-                }, contentAlignment = Alignment.Center) {
-                Dial(clock, tint, compact = true)
+                Box(Modifier.height(392.dp).semantics {
+                    stateDescription = clock.status + " " + clock.readout
+                }, contentAlignment = Alignment.Center) { FaceView(face, clock, false) }
+                Dock(clock, face, { page = Page.OPTIONS }, { send(TimerEvent.Toggle) },
+                    { send(TimerEvent.SetCompact(true)) })
             }
-        } else {
-            Column(modifier = Modifier.fillMaxSize().clip(Panel).background(Glass).border(1.dp, Edge, Panel),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(30.dp, Alignment.CenterVertically)) {
-                ModePicker(clock.mode) { send(TimerEvent.Select(it)) }
-                Dial(clock, tint, compact = false)
-                Controls(clock, tint,
-                    reset = { send(TimerEvent.Reset) },
-                    toggle = { send(TimerEvent.Toggle) },
-                    collapse = { send(TimerEvent.SetCompact(true)) })
-            }
-        }
-    }
-}
-
-// Hover and activation share the full clipped surface, even for the icon-only targets.
-private fun Modifier.control(label: String? = null, action: () -> Unit): Modifier =
-    spatialHoverEffect().clickable(role = Role.Button, onClick = action)
-        .semantics { if (label != null) contentDescription = label }
-
-@Composable
-private fun ModePicker(current: Mode, choose: (Mode) -> Unit) {
-    Row(Modifier.clip(CircleShape).background(Color.Black.copy(alpha = .20f))
-        .border(1.dp, Color.White.copy(alpha = .05f), CircleShape).padding(5.dp)) {
-        Mode.entries.forEach { mode ->
-            val active = mode == current
-            val selection = if (active) Modifier.background(Color.White.copy(alpha = .20f))
-                .border(1.dp, Color.White.copy(alpha = .15f), CircleShape) else Modifier
-            Box(Modifier.size(130.dp, 54.dp).clip(CircleShape).then(selection)
-                .semantics { selected = active }
-                .control { if (!active) choose(mode) }, contentAlignment = Alignment.Center) {
-                Text(mode.label, color = Color.White, fontSize = 22.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal)
-            }
-        }
-    }
-}
-
-private val Timer.status: String
-    get() = when {
-        left == 0L -> "本轮完成"
-        running -> mode.label + "中"
-        left < mode.duration -> "已暂停"
-        mode == Mode.FOCUS -> "准备专注"
-        else -> "准备休息"
-    }
-
-private val Timer.displayTime: String
-    get() = String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60)
-
-@Composable
-private fun Dial(clock: Timer, tint: Tint, compact: Boolean) {
-    Box(Modifier.size(if (compact) 140.dp else 354.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(if (compact) 3.dp else 8.dp)) {
-            val stroke = Stroke((if (compact) 5.dp else 11.dp).toPx(), cap = StrokeCap.Round)
-            drawCircle(Color.White.copy(alpha = .14f), style = stroke)
-            if (clock.left > 0) {
-                drawArc(tint.ring, -90f, 360f * clock.left / clock.mode.duration, false, style = stroke)
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 7.dp)) {
-            Text(clock.status, color = tint.light, fontWeight = FontWeight.Medium,
-                fontSize = if (compact) 18.sp else 23.sp, maxLines = 1)
-            Text(clock.displayTime, color = Color.White, fontWeight = if (compact) FontWeight.Normal else FontWeight.Light,
-                fontSize = if (compact) 37.sp else 96.sp, letterSpacing = if (compact) (-1).sp else (-3).sp,
-                maxLines = 1)
-            if (!compact) {
-                Text("已完成 ${clock.completed} 轮", color = Color.White.copy(alpha = .78f), fontSize = 19.sp)
+            Page.OPTIONS -> Options(state, { choose(it); page = Page.TIMER },
+                sound, preview, { page = Page.HISTORY }, { request(TimerEvent.Reset) }, { page = Page.TIMER })
+            Page.HISTORY -> History(entries,face.tint) { page = Page.OPTIONS }
+            Page.CONFIRM -> Column(Modifier.width(474.dp).surface(44).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Label(if (clock.left == 0L) "本轮已完成" else "结束本轮" + clock.mode.label + "？", 29, bold = true)
+                if (clock.left != 0L) Label(if (clock.mode == Mode.FOCUS) "保留已专注的时长，不计完成次数" else "当前休息进度会重置",20)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Pill("取消",156) { page = Page.TIMER }
+                    Pill("确认",156,face.tint) { send(afterConfirm); page = Page.TIMER }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun Controls(clock: Timer, tint: Tint, reset: () -> Unit, toggle: () -> Unit, collapse: () -> Unit) {
-    val action = when {
+private fun Dock(clock: Timer, face: Face, settings: () -> Unit, play: () -> Unit, compact: () -> Unit) {
+    val label = when {
         clock.running -> "暂停"
         clock.left in 1 until clock.mode.duration -> "继续"
-        clock.left == 0L -> if (clock.mode == Mode.FOCUS) "开始休息" else "开始专注"
-        clock.mode == Mode.FOCUS -> "开始专注"
+        clock.left == 0L && clock.mode == Mode.FOCUS -> if (clock.completed % 4 == 0) "开始长休息" else "开始短休息"
+        clock.left == 0L || clock.mode == Mode.FOCUS -> "开始专注"
         else -> "开始休息"
     }
-    val circle = Modifier.size(76.dp).clip(CircleShape).background(Color.White.copy(alpha = .095f))
-        .border(1.dp, Edge, CircleShape)
-    Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-        Box(circle.control("重置", reset), contentAlignment = Alignment.Center) {
+    Row(Modifier.surface(42).padding(9.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(62.dp).clip(CircleShape).control("设置", settings), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(32.dp)) {
-                val u = size.width / 32
-                val stroke = Stroke(3*u, cap = StrokeCap.Round)
-                drawArc(Color.White, -90f, 300f, false, Offset(4*u, 5*u), Size(24*u, 24*u), style = stroke)
-                drawLine(Color.White, Offset(16*u, 5*u), Offset(21*u, 0f), 3*u, StrokeCap.Round)
-                drawLine(Color.White, Offset(16*u, 5*u), Offset(21*u, 10*u), 3*u, StrokeCap.Round)
+                for (i in -1..1) drawCircle(Color.White,3.dp.toPx(),center+Offset(size.width*.36f*i,0f))
             }
         }
-        Box(Modifier.size(212.dp, 76.dp).clip(CircleShape).background(tint.button)
-            .border(1.dp, Edge, CircleShape).control(action = toggle), contentAlignment = Alignment.Center) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Canvas(Modifier.size(24.dp)) {
-                    val w = size.width
-                    if (clock.running) {
-                        for (x in listOf(.29f*w, .71f*w))
-                            drawLine(Ink, Offset(x, .15f*w), Offset(x, .85f*w), .22f*w, StrokeCap.Round)
-                    } else drawPath(Path().apply {
-                        moveTo(w*.14f, w*.14f)
-                        quadraticTo(w*.14f, 0f, w*.28f, w*.08f)
-                        lineTo(w*.92f, w*.43f)
-                        quadraticTo(w*1.04f, w*.5f, w*.92f, w*.57f)
-                        lineTo(w*.28f, w*.92f)
-                        quadraticTo(w*.14f, w, w*.14f, w*.86f)
-                        close()
-                    }, Ink)
-                }
-                Text(action, color = Ink, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        Box(circle.control("收起为小表盘", collapse), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(32.dp)) {
+        Pill(label,176,face.tint,play)
+        Box(Modifier.size(62.dp).clip(CircleShape).control("收起为小表盘",compact), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(30.dp)) {
                 val u = size.width / 32
                 for (side in listOf(-1f, 1f)) {
                     val tip = center + Offset(4*u, 4*u) * side
@@ -190,6 +133,69 @@ private fun Controls(clock: Timer, tint: Tint, reset: () -> Unit, toggle: () -> 
                         drawLine(Color.White, tip, tip + v * side, 3*u, StrokeCap.Round)
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun Header(title: String, back: () -> Unit) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        Label(title,30,bold = true)
+        Pill("返回",96,click = back)
+    }
+}
+
+@Composable
+private fun Options(state: Session, choose: (Face) -> Unit, toggle: () -> Unit,
+                    preview: () -> Unit, stats: () -> Unit, reset: () -> Unit, back: () -> Unit) {
+    Column(Modifier.fillMaxSize().surface(52).padding(30.dp),
+        verticalArrangement = Arrangement.SpaceBetween) {
+        Header("设置",back)
+        Label("表盘",21,Color.White.copy(.76f))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+            Face.entries.forEach { face ->
+                val active = face == state.face
+                val shape = RoundedCornerShape(24.dp)
+                Column(Modifier.size(148.dp,155.dp).clip(shape)
+                    .background(if (active) face.tint.copy(.14f) else Color.White.copy(.06f))
+                    .border(2.dp, if (active) face.tint else Color.Transparent,shape)
+                    .semantics { selected = active }
+                    .control(face.title) { choose(face) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.height(98.dp),contentAlignment = Alignment.Center) {
+                        when (face) {
+                            Face.SUN -> SolarMark(65,.78f)
+                            Face.HONEY -> Image(painterResource(R.drawable.honey),null,Modifier.height(93.dp))
+                            Face.PULSE -> Matrix("19:38",112,.78f)
+                        }
+                    }
+                    Label(face.title,21,if (active) face.tint else Color.White,active)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically) {
+            Column {
+                Label("结束提示音",23,bold = true)
+                Label("专注和休息结束时播放",17,Color.White.copy(.74f))
+            }
+            Pill("试听",93,click = preview)
+            Box(Modifier.size(92.dp,60.dp).clip(CircleShape)
+                .control(if (state.sound) "关闭提示音" else "开启提示音",toggle)
+                .semantics { stateDescription = if (state.sound) "已开启" else "已关闭" },
+                contentAlignment = Alignment.Center) {
+                Box(Modifier.size(78.dp,44.dp).clip(CircleShape)
+                    .background(if (state.sound) state.face.tint else Color.White.copy(.25f)).padding(4.dp),
+                    contentAlignment = if (state.sound) Alignment.CenterEnd else Alignment.CenterStart) {
+                    Box(Modifier.size(36.dp).background(if (state.sound) ink else Color.White,CircleShape))
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.SpaceBetween) {
+            Pill("专注记录",228,state.face.tint,stats)
+            Pill("重置",222,click = reset)
         }
     }
 }
